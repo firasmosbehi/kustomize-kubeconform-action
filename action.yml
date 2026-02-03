@@ -1,0 +1,37 @@
+name: "Kustomize + Kubeconform Validate"
+description: "Render kustomizations and validate Kubernetes manifests with kubeconform (ignores missing CRDs)."
+author: "firasmosbehi"
+inputs:
+  paths:
+    description: "Space-separated list of kustomization root paths to validate"
+    required: false
+    default: "kubernetes/base kubernetes/policies kubernetes/overlays/dev kubernetes/overlays/staging kubernetes/overlays/prod"
+  kubeconform_version:
+    description: "kubeconform version"
+    required: false
+    default: "0.6.7"
+runs:
+  using: "composite"
+  steps:
+    - name: Install kubeconform
+      shell: bash
+      run: |
+        set -e
+        v="${{ inputs.kubeconform_version }}"
+        curl -L "https://github.com/yannh/kubeconform/releases/download/v${v}/kubeconform-linux-amd64.tar.gz" \
+          | sudo tar -C /usr/local/bin -xz kubeconform
+        kubeconform -v
+
+    - name: Validate kustomizations
+      shell: bash
+      run: |
+        set -euo pipefail
+        paths=(${{ inputs.paths }})
+        for p in "${paths[@]}"; do
+          echo "Rendering $p"
+          kubectl kustomize "$p" | kubeconform -ignore-missing-schemas -summary -
+        done
+
+branding:
+  icon: check-circle
+  color: blue
